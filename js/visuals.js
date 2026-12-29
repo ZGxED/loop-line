@@ -1,0 +1,59 @@
+// Pictures for ideas that are not a loop.
+(function (root) {
+  const LL = root.LL, { $, $$, fm, show, mod, B, pow, addW, points, gcd, factor, same } = LL, V = LL.V = {};
+  const slider = (label, k, min, max, val) => `<label class="slide"><span>${label} <output>${val}</output></span><input type="range" data-k="${k}" min="${min}" max="${max}" value="${val}"></label>`;
+  const live = (el, draw) => { const get = () => Object.fromEntries($$('input[type=range]', el).map((x) => [x.dataset.k, +x.value])); const go = () => { $$('.slide', el).forEach((l) => { $('output', l).textContent = $('input', l).value; }); draw(get()); }; el.addEventListener('input', go); go(); };
+
+  V.tiles = (el) => {
+    el.innerHTML = `<h3>See it: cut squares until nothing is left</h3><div class="sliders">${slider('a', 'a', 2, 60, 48)}${slider('b', 'b', 2, 60, 18)}</div><div class="fig tiles"></div><p class="cap"></p>`;
+    live(el, ({ a, b }) => {
+      const W = Math.max(a, b), H = Math.min(a, b); let x = 0, y = 0, w = W, h = H, s = '', k = 0, last = 0;
+      while (w > 0 && h > 0) { const t = Math.min(w, h), flat = w >= h, q = flat ? Math.floor(w / h) : Math.floor(h / w); for (let i = 0; i < q; i++) { s += `<rect class="t${k % 5}" x="${x}" y="${y}" width="${t}" height="${t}"/>`; if (t * 560 / W > 26) s += `<text x="${x + t / 2}" y="${y + t / 2}" style="font-size:${Math.min(t / 2.6, W / 28)}px">${t}</text>`; if (flat) { x += t; w -= t; } else { y += t; h -= t; } } last = t; k++; }
+      $('.fig', el).innerHTML = `<svg viewBox="-.3 -.3 ${W + 0.6} ${H + 0.6}" style="max-width:${Math.min(620, 420 * W / H)}px" role="img" aria-label="A ${W} by ${H} rectangle cut into squares">${s}</svg>`;
+      $('.cap', el).innerHTML = `A ${W} × ${H} floor. Lay the largest square tiles that fit, then tile the strip that is left. The last tile that fills everything has side <b>${last}</b>, so gcd(${W}, ${H}) = ${last}.`;
+    });
+  };
+  V.ladder = (el) => {
+    el.innerHTML = `<h3>See it: switch on the powers you need</h3><div class="sliders">${slider('exponent', 'e', 1, 63, 27)}</div><div class="fig rungs"></div><p class="cap"></p>`;
+    live(el, ({ e }) => { const b = 13n, m = 55n, r = [32, 16, 8, 4, 2, 1]; const on = r.filter((x) => e & x); $('.fig', el).innerHTML = r.map((x) => `<div class="${e & x ? 'on' : ''}"><b>${x}</b><span>${fm(`13^{${x}} ≡ ${pow(b, B(x), m)}`)}</span></div>`).join(''); $('.cap', el).innerHTML = `${e} = ${on.join(' + ')}. So 13<sup>${e}</sup> ≡ ${on.map((x) => pow(b, B(x), m)).join(' × ')} ≡ <b>${pow(b, B(e), m)}</b> (mod 55). That is ${Math.floor(Math.log2(e))} squarings and ${on.length - 1} multiplications instead of ${e - 1}.`; });
+  };
+  V.strike = (el) => {
+    el.innerHTML = `<h3>See it: φ(n) counts what is left</h3><div class="sliders">${slider('n', 'n', 2, 60, 15)}</div><div class="fig nums"></div><p class="cap"></p>`;
+    live(el, ({ n }) => { const f = factor(B(n)).map((x) => Number(x[0])), left = []; $('.fig', el).innerHTML = Array.from({ length: n }, (_, i) => i + 1).map((x) => { const d = f.findIndex((q) => x % q === 0); if (d < 0) left.push(x); return `<span class="${d < 0 ? 'on' : 'out'}">${x}</span>`; }).join(''); $('.cap', el).innerHTML = `Cross out every multiple of ${f.join(' and ')}. <b>${left.length}</b> numbers stay, so φ(${n}) = ${left.length}.`; });
+  };
+  V.timetable = (el) => {
+    el.innerHTML = `<h3>See it: when do all three trains meet?</h3><div class="fig tt"></div><div class="sliders">${slider('minute', 't', 0, 104, 8)}</div><p class="cap" aria-live="polite"></p>`;
+    const T = [[2, 3], [3, 5], [2, 7]]; $('.fig', el).innerHTML = T.map(([a, n], i) => `<div class="ttrow"><span>every ${n} min, from ${a}</span><div class="ttline">${Array.from({ length: Math.ceil((105 - a) / n) }, (_, k) => `<i class="r${i}" style="left:${(a + k * n) / 1.05}%"></i>`).join('')}<u></u></div></div>`).join('');
+    live(el, ({ t }) => { $$('.ttline u', el).forEach((u) => { u.style.left = `${t / 1.05}%`; }); const ok = T.map(([a, n]) => t % n === a); $$('.ttrow', el).forEach((r, i) => r.classList.toggle('ok', ok[i])); $('.cap', el).innerHTML = `Minute ${t}: ${T.map(([a, n], i) => `${t} mod ${n} = <b class="${ok[i] ? 'good' : ''}">${t % n}</b> (want ${a})`).join(', ')}. ${ok.every(Boolean) ? '<b class="good">All three are here. x = 23.</b>' : `${ok.filter(Boolean).length} of 3 trains here.`}`; });
+  };
+  V.curve = (el) => {
+    el.innerHTML = '<h3>See it: draw, hit, mirror</h3><div class="choices" role="group" aria-label="Which case"><button type="button" aria-pressed="true" data-m="add">Two points</button><button type="button" aria-pressed="false" data-m="dbl">The same point twice</button></div><div class="fig cv"></div><h3>Now mod 23: click two points</h3><p>The curve is y² = x³ + x + 1 (mod 23). Click one point twice to double it.</p><div class="dotbox"></div>';
+    const a = -3, b = 4, f = (x) => x ** 3 + a * x + b, X = (x) => 60 + (x + 3) * 78, Y = (y) => 190 - y * 32; let stop;
+    const path = () => { const up = [], dn = []; for (let x = -2.1958; x <= 3.05; x += 0.02) { const y = Math.sqrt(Math.max(0, f(x))); up.push([X(x), Y(y)]); dn.unshift([X(x), Y(-y)]); } return `M${[...dn, ...up].map((p) => p.map((q) => q.toFixed(1)).join(' ')).join('L')}`; };
+    const go = (mode) => {
+      const x1 = mode === 'add' ? -1.9 : -1.4, y1 = Math.sqrt(f(x1)), x2 = mode === 'add' ? 0.1 : x1, y2 = Math.sqrt(f(x2)), l = mode === 'add' ? (y2 - y1) / (x2 - x1) : (3 * x1 * x1 + a) / (2 * y1), x3 = l * l - x1 - x2, yl = y1 + l * (x3 - x1), dot = (x, y, t, c, dy = -14) => `<circle class="${c}" cx="${X(x)}" cy="${Y(y)}" r="7"/><text x="${X(x)}" y="${Y(y) + dy}">${t}</text>`;
+      const T = mode === 'add' ? ['Two points P and Q on the curve.', 'Draw the line through them. Its slope is λ = (y₂ − y₁)/(x₂ − x₁).', 'The line hits the curve in exactly one more place.', 'Mirror that point across the x-axis. This is P + Q. The mirroring is the “− y₁” at the end of the y₃ formula.'] : ['One point P, and you want P + P.', 'With only one point, use the tangent line. Its slope is λ = (3x₁² + a)/(2y₁).', 'The tangent hits the curve in one more place.', 'Mirror it. This is 2P.'];
+      stop?.(); stop = LL.stepper($('.cv', el), 4, (v, i) => { v.innerHTML = `<svg viewBox="0 0 540 380" role="img" aria-label="${T[i]}"><line class="axis" x1="20" x2="520" y1="${Y(0)}" y2="${Y(0)}"/><path class="crv" d="${path()}"/>${i > 0 ? `<line class="cut" x1="${X(-2.9)}" y1="${Y(y1 + l * (-2.9 - x1))}" x2="${X(2.9)}" y2="${Y(y1 + l * (2.9 - x1))}"/>` : ''}${i > 2 ? `<line class="mir" x1="${X(x3)}" x2="${X(x3)}" y1="${Y(yl)}" y2="${Y(-yl)}"/>` : ''}${dot(x1, y1, 'P', 'pA')}${mode === 'add' ? dot(x2, y2, 'Q', 'pB') : ''}${i > 1 ? dot(x3, yl, 'third point', 'pT', yl > 0 ? -14 : 26) : ''}${i > 2 ? dot(x3, -yl, mode === 'add' ? 'P + Q' : '2P', 'pR', -yl > 0 ? -14 : 28) : ''}</svg><p class="cap">${T[i]}</p>`; });
+    };
+    $$('[data-m]', el).forEach((x) => { x.onclick = () => { $$('[data-m]', el).forEach((y) => y.setAttribute('aria-pressed', y === x)); go(x.dataset.m); }; });
+    go('add'); V.grid($('.dotbox', el), { a: 1n, b: 1n, p: 23n }); return () => stop?.();
+  };
+  // Clickable points of a small curve
+  V.grid = (el, E) => {
+    const P = points(E), n = Number(E.p), Z = 400 / n; let sel = [];
+    el.innerHTML = `<div class="dots"><svg viewBox="-24 -8 440 440" role="group" aria-label="${P.length} points">${Array.from({ length: n }, (_, i) => `<line class="gl" x1="${i * Z + Z / 2}" x2="${i * Z + Z / 2}" y1="0" y2="400"/><line class="gl" x1="0" x2="400" y1="${i * Z + Z / 2}" y2="${i * Z + Z / 2}"/>${n < 14 || i % 5 === 0 ? `<text x="${i * Z + Z / 2}" y="420">${i}</text><text x="-12" y="${400 - i * Z - Z / 2 + 5}">${i}</text>` : ''}`).join('')}<line class="mirror" x1="0" x2="400" y1="${200 - Z / 2}" y2="${200 - Z / 2}"/>${P.map((q, i) => { const cx = Number(q.x) * Z + Z / 2, cy = 400 - Number(q.y) * Z - Z / 2; return `<g class="dot" role="button" tabindex="0" data-i="${i}" aria-label="point ${show(q)}"><circle class="hit" cx="${cx}" cy="${cy}" r="${Math.max(9, Z * 0.62)}"/><circle cx="${cx}" cy="${cy}" r="${Math.min(8, Z / 2.6)}"/></g>`; }).join('')}</svg><div class="dotside" aria-live="polite"><p class="cap">Points above and below the dashed line are mirror images: (x, y) and (x, ${n} − y).</p></div></div>`;
+    const tap = (g) => { const q = P[g.dataset.i]; if (sel.length === 2) sel = []; sel.push(q); $$('.dot', el).forEach((d) => d.classList.remove('A', 'B', 'R')); const at = (x) => $$('.dot', el)[P.findIndex((y) => same(x, y))]; at(sel[0]).classList.add('A'); if (sel.length === 1) { $('.dotside', el).innerHTML = `<p class="cap">P = ${show(sel[0])}. Now click Q.</p>`; return; } at(sel[1]).classList.add('B'); const r = addW(sel[0], sel[1], E); if (!r.v.inf) at(r.v).classList.add('R'); $('.dotside', el).innerHTML = `<p class="cap">${show(sel[0])} + ${show(sel[1])} = <b>${show(r.v)}</b></p><div class="work">${r.w}</div>`; };
+    $('svg', el).onclick = (e) => { const g = e.target.closest('.dot'); if (g) tap(g); }; $('svg', el).onkeydown = (e) => { const g = e.target.closest('.dot'); if (g && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); tap(g); } };
+  };
+  V.dots = (el) => { el.innerHTML = '<h3>See it: all points of y² = x³ + x + 6 (mod 11)</h3><p>Click two points to add them.</p><div class="dotbox"></div>'; V.grid($('.dotbox', el), { a: 1n, b: 6n, p: 11n }); };
+  V.bits = (el) => {
+    el.innerHTML = `<h3>See it: can four bits hold it?</h3><div class="sliders">${slider('age m', 'm', 12, 38, 21)}</div><div class="fig rungs"></div><p class="cap"></p>`;
+    live(el, ({ m }) => { const x = m - 18, ok = x >= 0 && x <= 15; $('.fig', el).innerHTML = [8, 4, 2, 1].map((w, i) => `<div class="${ok && x & w ? 'on' : ''}"><b>${w}</b><span>${fm(`b_{${3 - i}}`)} = ${ok ? (x & w ? 1 : 0) : '?'}</span></div>`).join(''); $('.cap', el).innerHTML = ok ? `${m} − 18 = ${x}. It fits in four bits, so m is between 18 and 33. Victor learns only that.` : x < 0 ? `${m} − 18 = ${String(x).replace('-', '−')}. A negative number has no four bits, so an honest proof is impossible.` : `${m} − 18 = ${x}. It needs more than four bits. Peggy would add a fifth one.`; });
+  };
+  V.middle = (el, s, v) => { el.innerHTML = `<h3>See it: two keys instead of one</h3><div class="mitm"><div class="A"><b>Alice</b>${LL.pill('x', v.x, 1)}<span>key <b>${v.k1}</b></span></div><div class="gap"><span>g<sup>x</sup> = ${v.X} →</span><span>← g<sup>w</sup> = ${v.Wa}</span></div><div class="E"><b>Eve</b><span>${LL.pill('w', v.w, 1)} ${LL.pill('v', v.z, 1)}</span><span>keys <b>${v.k1}</b> and <b>${v.k2}</b></span></div><div class="gap"><span>g<sup>v</sup> = ${v.Vb} →</span><span>← g<sup>y</sup> = ${v.Y}</span></div><div class="B"><b>Bob</b>${LL.pill('y', v.y, 1)}<span>key <b>${v.k2}</b></span></div></div>`; };
+  V.eve = (el) => {
+    let x, i; const p = 23n, g = 5n;
+    const fresh = () => { x = LL.ri(6, 20); i = 0; el.innerHTML = `<h3>Be Eve</h3><p>The loop is p = 23, g = 5. Alice got off at station <b>${pow(g, x, p)}</b>. Find her secret number of stops. All you can do is ride and count.</p><p class="evecount" aria-live="polite">You are at station <b>1</b> after 0 stops.</p><div class="row"><button class="btn main" type="button" data-one>Ride one stop</button><button class="btn" type="button" data-new>New secret</button></div><p class="cap"></p>`; $('[data-new]', el).onclick = fresh; $('[data-one]', el).onclick = () => { i++; const at = pow(g, B(i), p); $('.evecount', el).innerHTML = `You are at station <b>${at}</b> after ${i} ${i === 1 ? 'stop' : 'stops'}.`; if (B(i) === x) { $('[data-one]', el).disabled = true; $('.cap', el).innerHTML = `Found it: X = ${x}. It took ${i} clicks on a loop of 22 stations. A real loop has about 2<sup>2048</sup> stations. At a billion billion stops per second, the age of the universe is not nearly enough.`; } }; };
+    fresh();
+  };
+})(globalThis);
